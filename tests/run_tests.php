@@ -426,6 +426,19 @@ try {
         assert_true(str_contains($htmlBody, 'public/assets/images/'), 'Expected local public/assets/images path in rendered HTML');
     }
     record_result('TC-11-IMAGES', 'Verifikasi Gambar Asli Stitch Lokal (public/assets/images) pada DB & HTML', true, count($imgRows) . ' item menu terverifikasi');
+
+    // TC-12: Verify health endpoint & InfinityFree/GitHub integration metadata
+    $rHealth = cgi_req('/api/health.php', $cookieCust);
+    $jHealth = json_decode($rHealth['body'], true);
+    assert_true(
+        $rHealth['status'] === 200
+        && ($jHealth['ok'] ?? false)
+        && ($jHealth['production_domain'] ?? '') === 'kedaikopidjambu.free.je'
+        && ($jHealth['github_repo'] ?? '') === 'https://github.com/lorentenoabahy/KopiSkuy.git'
+        && ($jHealth['database']['connected'] ?? false),
+        'Health endpoint metadata or DB status mismatch'
+    );
+    record_result('TC-12-HEALTH-INF', 'Diagnostik api/health.php, Domain InfinityFree & Integrasi GitHub', true, "domain={$jHealth['production_domain']}");
 } catch (Throwable $e) {
     record_result('TC-E2E-ERR', 'Pengujian Alur Prototipe HTTP E2E', false, $e->getMessage());
 } finally {

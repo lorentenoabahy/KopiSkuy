@@ -7,6 +7,8 @@ date_default_timezone_set('Asia/Jakarta');
 define('APP_NAME', 'Kedai Kopi Djambu');
 define('APP_SUBTITLE', 'AI E-Service & Self-Order');
 define('APP_TIMEZONE', 'Asia/Jakarta');
+define('APP_PRODUCTION_DOMAIN', 'kedaikopidjambu.free.je');
+define('GITHUB_REPO_URL', 'https://github.com/lorentenoabahy/KopiSkuy.git');
 
 // Operasional kedai (10.00 - 02.00 WIB, last order 01.30 WIB)
 define('OPEN_HOUR', 10);
@@ -29,18 +31,35 @@ define('PAYMENT_TIMEOUT_MINUTES', 10);
 define('MIN_RESERVATION_PAX', 4);
 define('SERVICE_FEE_AMOUNT', 0.0);
 
-// Integrasi Google Gemini AI (Fallback-First)
+// Muat konfigurasi rahasia lokal / produksi (tidak di-commit ke Git)
 $secretsFile = __DIR__ . '/secrets.php';
-$secrets = file_exists($secretsFile) ? (array)(require $secretsFile) : [];
-$envGeminiKey = getenv('GEMINI_API_KEY');
-define('GEMINI_API_KEY', ($envGeminiKey !== false && $envGeminiKey !== '') ? $envGeminiKey : (string)($secrets['GEMINI_API_KEY'] ?? ''));
-define('GEMINI_MODEL', getenv('GEMINI_MODEL') ?: 'gemini-flash-lite-latest');
+$djambuSecrets = file_exists($secretsFile) ? (array)(require $secretsFile) : [];
+
+function djambu_secret(string $key, string $default = ''): string {
+    global $djambuSecrets;
+    $envVal = getenv($key);
+    if ($envVal !== false && $envVal !== '') {
+        return (string)$envVal;
+    }
+    return isset($djambuSecrets[$key]) ? (string)$djambuSecrets[$key] : $default;
+}
+
+// Integrasi Google Gemini AI (Fallback-First)
+define('GEMINI_API_KEY', djambu_secret('GEMINI_API_KEY', ''));
+define('GEMINI_MODEL', djambu_secret('GEMINI_MODEL', 'gemini-flash-lite-latest'));
 define('GEMINI_TIMEOUT_SEC', 12);
 
-// URL base resolver
+// URL base resolver (kompatibel dengan XAMPP subfolder maupun root domain InfinityFree)
 function app_base_url(): string {
     $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
-    // Normalize if called inside /api/ or /modules/*/
     $scriptDir = preg_replace('#/(api|modules/(customer|kitchen|admin))$#', '', $scriptDir);
-    return rtrim($scriptDir, '/');
+    return rtrim((string)$scriptDir, '/');
+}
+
+function app_origin_url(): string {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $scheme = $isHttps ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? APP_PRODUCTION_DOMAIN;
+    return $scheme . '://' . $host . app_base_url();
 }

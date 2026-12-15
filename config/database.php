@@ -2,13 +2,16 @@
 // config/database.php
 declare(strict_types=1);
 
-define('DB_HOST', getenv('DJAMBU_DB_HOST') ?: 'localhost');
-define('DB_NAME', getenv('DJAMBU_DB_NAME') ?: 'kedaikopidjambu');
-define('DB_USER', getenv('DJAMBU_DB_USER') ?: 'root');
-define('DB_PASS', getenv('DJAMBU_DB_PASS') !== false ? getenv('DJAMBU_DB_PASS') : '');
+require_once __DIR__ . '/config.php';
+
+define('DB_HOST', djambu_secret('DJAMBU_DB_HOST', djambu_secret('DB_HOST', 'localhost')));
+define('DB_PORT', djambu_secret('DJAMBU_DB_PORT', djambu_secret('DB_PORT', '3306')));
+define('DB_NAME', djambu_secret('DJAMBU_DB_NAME', djambu_secret('DB_NAME', 'kedaikopidjambu')));
+define('DB_USER', djambu_secret('DJAMBU_DB_USER', djambu_secret('DB_USER', 'root')));
+define('DB_PASS', djambu_secret('DJAMBU_DB_PASS', djambu_secret('DB_PASS', '')));
 define('DB_CHARSET', 'utf8mb4');
-define('DB_DRIVER', getenv('DJAMBU_DB_DRIVER') ?: 'auto'); // 'mysql', 'sqlite', or 'auto'
-define('SQLITE_PATH', getenv('DJAMBU_SQLITE_PATH') ?: (__DIR__ . '/../database/kedaikopidjambu.sqlite'));
+define('DB_DRIVER', djambu_secret('DJAMBU_DB_DRIVER', djambu_secret('DB_DRIVER', 'auto'))); // 'mysql', 'sqlite', atau 'auto'
+define('SQLITE_PATH', djambu_secret('DJAMBU_SQLITE_PATH', __DIR__ . '/../database/kedaikopidjambu.sqlite'));
 
 class Database {
     private static ?PDO $instance = null;
@@ -29,7 +32,7 @@ class Database {
 
         if ($driver === 'mysql' || $driver === 'auto') {
             try {
-                $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+                $dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
                 self::$instance = new PDO($dsn, DB_USER, DB_PASS, $options);
                 self::$activeDriver = 'mysql';
                 return self::$instance;

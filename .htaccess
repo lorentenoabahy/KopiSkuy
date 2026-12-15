@@ -1,0 +1,27 @@
+# Apache Configuration for InfinityFree (kedaikopidjambu.free.je) & XAMPP
+DirectoryIndex index.php
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Paksa HTTPS hanya pada domain produksi kedaikopidjambu.free.je
+    RewriteCond %{HTTP_HOST} ^(www\.)?kedaikopidjambu\.free\.je$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Blokir akses web langsung ke direktori internal & sensitif
+    RewriteRule ^(config|database|includes|tests|docs|\.git|\.github)(/|$) - [F,L,NC]
+</IfModule>
+
+# Proteksi file konfigurasi, SQL, markdown, dan dotfile
+<FilesMatch "^(\.env|\.gitignore|\.htaccess|README\.md|.*\.sql|.*\.sqlite)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

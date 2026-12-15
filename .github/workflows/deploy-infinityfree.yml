@@ -1,0 +1,72 @@
+name: CI & Deploy to InfinityFree (kedaikopidjambu.free.je)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: PHP Lint & E2E Local Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout KopiSkuy repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_sqlite, pdo_mysql, curl, mbstring, openssl, json
+
+      - name: Run Structured Test Suite
+        run: php tests/run_tests.php
+
+  deploy:
+    name: Deploy to kedaikopidjambu.free.je (InfinityFree FTP)
+    needs: test
+    if: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout KopiSkuy repository
+        uses: actions/checkout@v4
+
+      - name: Generate Production config/secrets.php
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT || '3306' }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+        run: |
+          php -r '
+          $cfg = [
+            "GEMINI_API_KEY" => getenv("GEMINI_API_KEY") ?: "",
+            "GEMINI_MODEL"   => "gemini-flash-lite-latest",
+            "DB_DRIVER"      => "mysql",
+            "DB_HOST"        => getenv("DB_HOST") ?: "localhost",
+            "DB_PORT"        => getenv("DB_PORT") ?: "3306",
+            "DB_NAME"        => getenv("DB_NAME") ?: "kedaikopidjambu",
+            "DB_USER"        => getenv("DB_USER") ?: "root",
+            "DB_PASS"        => getenv("DB_PASS") ?: "",
+          ];
+          file_put_contents("config/secrets.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
+          '
+
+      - name: Sync files to InfinityFree /htdocs/
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /htdocs/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            **/tests/**
+            **/docs/**
+            **/database/*.sqlite
+            **/README.md
