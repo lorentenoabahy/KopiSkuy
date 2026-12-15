@@ -1,0 +1,32 @@
+/* assets/css/style.css - Theme Tokens: Terracotta, Espresso, Warm Oat */
+:root {
+    --brand-primary: #9f3c16;
+    --brand-primary-hover: #AB4823;
+    --brand-espresso: #3E2723;
+    --brand-accent: #D99B26;
+    --surface-bg: #fcf9f5;
+    --surface-subtle: #F3EDE4;
+    --border-subtle: #E8DED3;
+    --text-main: #241814;
+    --text-muted: #6E5D53;
+}
+
+html, body {
+    background-color: var(--surface-bg);
+    color: var(--text-main);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-ping, .animate-pulse, .animate-spin {
+        animation: none !important;
+    }
+}
