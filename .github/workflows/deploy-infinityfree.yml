@@ -26,7 +26,6 @@ jobs:
   deploy:
     name: Deploy to kedaikopidjambu.free.je (InfinityFree FTP)
     needs: test
-    if: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout KopiSkuy repository
