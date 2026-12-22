@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user_role'] = $user['role'];
 
             $redirect = (string)($_POST['redirect'] ?? '');
-            if ($redirect !== '' && str_starts_with($redirect, '/')) {
+            if ($redirect !== '' && str_starts_with($redirect, '/') && !str_starts_with($redirect, '//')) {
                 header('Location: ' . $redirect);
             } elseif ($user['role'] === 'admin') {
                 header('Location: modules/admin/menu_manage.php');
@@ -50,6 +50,7 @@ $redirectParam = (string)($_GET['redirect'] ?? '');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login Staf &amp; Admin - Kedai Kopi Djambu</title>
+    <link rel="icon" href="assets/img/logo-djambu.svg" type="image/svg+xml">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0,0" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>

@@ -35,7 +35,10 @@
 
     async function fetchOrderStatus() {
         try {
-            var res = await fetch('api/order_poll.php?code=' + encodeURIComponent(orderCode), { cache: 'no-store' });
+            var res = await fetch('api/order_poll.php?code=' + encodeURIComponent(orderCode), {
+                cache: 'no-store',
+                credentials: 'same-origin'
+            });
             var data = await res.json();
             if (!res.ok || !data.ok) return;
 

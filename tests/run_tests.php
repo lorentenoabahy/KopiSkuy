@@ -467,6 +467,45 @@ try {
         'Missing DOCTYPE or favicon link on rendered customer pages'
     );
     record_result('TC-14-HTML-BOUNDARY', 'Verifikasi DOCTYPE HTML5, Favicon & Guard Halaman Utama/AI/QR Meja', true);
+
+    // TC-15: Full Cart Qty Update, Remove, Order Status HTML, Staff Toggle Stock, Admin Update Price, KDS Completed & Logout
+    $rAddTmp = cgi_req('/api/cart_action.php', $cookieCust, 'POST', ['action' => 'add', 'menu_item_id' => 1, 'quantity' => 1, 'csrf_token' => $custCsrf], false);
+    $jAddTmp = json_decode($rAddTmp['body'], true);
+    $tmpCartKey = $jAddTmp['summary']['items'][0]['cart_key'] ?? '';
+    assert_true($tmpCartKey !== '', 'Failed to add temporary item to cart');
+
+    $rQtyUp = cgi_req('/api/cart_action.php', $cookieCust, 'POST', ['action' => 'update_qty', 'cart_key' => $tmpCartKey, 'delta' => 2, 'csrf_token' => $custCsrf], false);
+    $jQtyUp = json_decode($rQtyUp['body'], true);
+    assert_true((int)($jQtyUp['cart_count'] ?? 0) === 3, 'Cart update_qty failed');
+
+    $rRem = cgi_req('/api/cart_action.php', $cookieCust, 'POST', ['action' => 'remove', 'cart_key' => $tmpCartKey, 'csrf_token' => $custCsrf], false);
+    $jRem = json_decode($rRem['body'], true);
+    assert_true((int)($jRem['cart_count'] ?? -1) === 0, 'Cart remove failed');
+
+    $rCartEmpty = cgi_req('/index.php?page=cart', $cookieCust);
+    assert_true($rCartEmpty['status'] === 200 && str_contains($rCartEmpty['body'], 'Keranjang Masih Kosong'), 'Empty cart page failed');
+
+    $rOrderPage = cgi_req('/index.php?page=order-status&code=' . urlencode($orderCode), $cookieCust);
+    assert_true($rOrderPage['status'] === 200 && str_contains($rOrderPage['body'], $orderCode) && str_contains($rOrderPage['body'], 'Rincian Nota Digital'), 'SCR-06 order status HTML failed');
+
+    // Barista completes order & toggles menu stock
+    cgi_req('/modules/kitchen/update_status.php', $cookieStaff, 'POST', ['order_id' => $createdOrderId, 'new_status' => 'completed', 'csrf_token' => $boardCsrf]);
+    $finalOrderStatus = (string)$pdo->query("SELECT order_status FROM orders WHERE id = {$createdOrderId}")->fetchColumn();
+    assert_true($finalOrderStatus === 'completed', 'KDS ready->completed failed');
+
+    cgi_req('/modules/admin/menu_manage.php', $cookieStaff, 'POST', ['action' => 'toggle_availability', 'menu_id' => 1, 'is_available' => 0, 'csrf_token' => $boardCsrf]);
+    assert_true((int)$pdo->query('SELECT is_available FROM menu_items WHERE id = 1')->fetchColumn() === 0, 'Staff toggle availability failed');
+
+    // Admin updates price & restores availability
+    cgi_req('/modules/admin/menu_manage.php', $cookieAdmin, 'POST', ['action' => 'update_price', 'menu_id' => 1, 'base_price' => 11000, 'label' => 'promo', 'csrf_token' => $adminCsrf]);
+    assert_true((float)$pdo->query('SELECT base_price FROM menu_items WHERE id = 1')->fetchColumn() === 11000.0, 'Admin update_price failed');
+
+    // Logout terminates staff session
+    cgi_req('/logout.php', $cookieStaff);
+    $rAfterLogout = cgi_req('/modules/kitchen/board.php', $cookieStaff);
+    assert_true($rAfterLogout['status'] === 302 && str_contains((string)$rAfterLogout['location'], 'login.php'), 'Logout did not terminate staff session');
+
+    record_result('TC-15-FULL-FLOWS', 'Alur Lengkap Keranjang (Update/Hapus), Tracker HTML, KDS Selesai, Toggle Stok, Edit Harga & Logout', true);
 } catch (Throwable $e) {
     record_result('TC-E2E-ERR', 'Pengujian Alur Prototipe HTTP E2E', false, $e->getMessage());
 } finally {
