@@ -12,8 +12,13 @@ $storeStatus = get_store_status();
 $cartCount = get_cart_count();
 $pageTitle = $pageTitle ?? 'Kedai Kopi Djambu - Self Order & AI E-Service';
 $currentPage = $currentPage ?? ($_GET['page'] ?? 'home');
-$activeOrdersStmt = $pdo->query("SELECT table_number FROM tables WHERE is_active = 1 ORDER BY table_number ASC");
-$allTables = $activeOrdersStmt->fetchAll();
+$allTables = [];
+try {
+    $activeOrdersStmt = $pdo->query("SELECT table_number FROM tables WHERE is_active = 1 ORDER BY table_number ASC");
+    $allTables = $activeOrdersStmt ? $activeOrdersStmt->fetchAll() : [];
+} catch (Throwable $e) {
+    $allTables = [];
+}
 ?>
 <!DOCTYPE html>
 <html class="h-full" lang="id">
@@ -21,6 +26,7 @@ $allTables = $activeOrdersStmt->fetchAll();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title><?= e($pageTitle) ?></title>
+    <link rel="icon" href="assets/img/logo-djambu.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

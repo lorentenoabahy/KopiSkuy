@@ -6,14 +6,16 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/database.php';
 
 if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli') {
-    $isDirectHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
-    ini_set('session.cookie_httponly', '1');
-    ini_set('session.cookie_samesite', 'Lax');
-    if ($isDirectHttps) {
-        ini_set('session.cookie_secure', '1');
+    if (!headers_sent()) {
+        $isDirectHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
+        @ini_set('session.cookie_httponly', '1');
+        @ini_set('session.cookie_samesite', 'Lax');
+        if ($isDirectHttps) {
+            @ini_set('session.cookie_secure', '1');
+        }
+        @ini_set('session.use_strict_mode', '1');
     }
-    ini_set('session.use_strict_mode', '1');
-    session_start();
+    @session_start();
 }
 
 /** Sanitasi Output String (XSS Protection) */
@@ -124,45 +126,50 @@ function get_store_status(?int $nowTs = null): array {
 
 /** Validasi dan Resolve Meja dari Query (?table= / ?qr=) atau Session */
 function resolve_current_table(PDO $pdo): ?array {
-    // 1. Dukungan parameter token QR unik (?qr=token_meja_07_djambu_garden)
-    if (isset($_GET['qr']) && trim((string)$_GET['qr']) !== '') {
-        $qrToken = trim((string)$_GET['qr']);
-        $stmtQr = $pdo->prepare('SELECT * FROM tables WHERE qr_token = :tok AND is_active = 1 LIMIT 1');
-        $stmtQr->execute([':tok' => $qrToken]);
-        $qrTable = $stmtQr->fetch();
-        if ($qrTable) {
-            $_SESSION['table_number'] = $qrTable['table_number'];
-            $_SESSION['table_id'] = (int)$qrTable['id'];
-            return $qrTable;
+    try {
+        // 1. Dukungan parameter token QR unik (?qr=token_meja_07_djambu_garden)
+        if (isset($_GET['qr']) && trim((string)$_GET['qr']) !== '') {
+            $qrToken = trim((string)$_GET['qr']);
+            $stmtQr = $pdo->prepare('SELECT * FROM tables WHERE qr_token = :tok AND is_active = 1 LIMIT 1');
+            $stmtQr->execute([':tok' => $qrToken]);
+            $qrTable = $stmtQr->fetch();
+            if ($qrTable) {
+                $_SESSION['table_number'] = $qrTable['table_number'];
+                $_SESSION['table_id'] = (int)$qrTable['id'];
+                return $qrTable;
+            }
+            return null;
         }
+
+        $requested = $_GET['table'] ?? $_SESSION['table_number'] ?? '07';
+        $requested = str_pad(preg_replace('/[^0-9A-Za-z]/', '', (string)$requested), 2, '0', STR_PAD_LEFT);
+
+        $stmt = $pdo->prepare('SELECT * FROM tables WHERE table_number = :num AND is_active = 1 LIMIT 1');
+        $stmt->execute([':num' => $requested]);
+        $table = $stmt->fetch();
+
+        if ($table) {
+            $_SESSION['table_number'] = $table['table_number'];
+            $_SESSION['table_id'] = (int)$table['id'];
+            return $table;
+        }
+
+        // Invalid QR / Table number -> mark invalid in session if explicitly requested via GET
+        if (isset($_GET['table'])) {
+            return null;
+        }
+
+        // Default fallback ke meja aktif pertama
+        $fallback = $pdo->query('SELECT * FROM tables WHERE is_active = 1 ORDER BY table_number ASC LIMIT 1')->fetch();
+        if ($fallback) {
+            $_SESSION['table_number'] = $fallback['table_number'];
+            $_SESSION['table_id'] = (int)$fallback['id'];
+        }
+        return $fallback ?: null;
+    } catch (Throwable $e) {
+        error_log('[resolve_current_table] ' . $e->getMessage());
         return null;
     }
-
-    $requested = $_GET['table'] ?? $_SESSION['table_number'] ?? '07';
-    $requested = str_pad(preg_replace('/[^0-9A-Za-z]/', '', (string)$requested), 2, '0', STR_PAD_LEFT);
-
-    $stmt = $pdo->prepare('SELECT * FROM tables WHERE table_number = :num AND is_active = 1 LIMIT 1');
-    $stmt->execute([':num' => $requested]);
-    $table = $stmt->fetch();
-
-    if ($table) {
-        $_SESSION['table_number'] = $table['table_number'];
-        $_SESSION['table_id'] = (int)$table['id'];
-        return $table;
-    }
-
-    // Invalid QR / Table number -> mark invalid in session if explicitly requested via GET
-    if (isset($_GET['table'])) {
-        return null;
-    }
-
-    // Default fallback ke meja aktif pertama
-    $fallback = $pdo->query('SELECT * FROM tables WHERE is_active = 1 ORDER BY table_number ASC LIMIT 1')->fetch();
-    if ($fallback) {
-        $_SESSION['table_number'] = $fallback['table_number'];
-        $_SESSION['table_id'] = (int)$fallback['id'];
-    }
-    return $fallback ?: null;
 }
 
 /** Hitung total item di keranjang */
@@ -303,7 +310,7 @@ function format_table_location(string $loc): string {
 }
 
 /** JSON response helper */
-function json_response(array $payload, int $statusCode = 200): never {
+function json_response(array $payload, int $statusCode = 200): void {
     http_response_code($statusCode);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($payload, JSON_UNESCAPED_UNICODE);

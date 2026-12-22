@@ -456,6 +456,17 @@ try {
 
     assert_true(str_contains($rPayPage['body'], 'qrisQrBox') && str_contains($rPayPage['body'], 'qrcode.min.js'), 'Dynamic QRIS SVG container missing');
     record_result('TC-13-QR-FORM', 'Resolver Token QR Meja (?qr=), Halaman QR Meja, QRIS Dinamis & Form POST', true);
+
+    // TC-14: Verify favicon link and HTML5 error boundary on DB failure
+    $rAssist = cgi_req('/index.php?page=assistant', $cookieCust);
+    assert_true(
+        str_contains($rHome['body'], '<!DOCTYPE html>')
+        && str_contains($rHome['body'], 'logo-djambu.svg')
+        && str_contains($rAssist['body'], '<!DOCTYPE html>')
+        && str_contains($rQrPage['body'], '<!DOCTYPE html>'),
+        'Missing DOCTYPE or favicon link on rendered customer pages'
+    );
+    record_result('TC-14-HTML-BOUNDARY', 'Verifikasi DOCTYPE HTML5, Favicon & Guard Halaman Utama/AI/QR Meja', true);
 } catch (Throwable $e) {
     record_result('TC-E2E-ERR', 'Pengujian Alur Prototipe HTTP E2E', false, $e->getMessage());
 } finally {

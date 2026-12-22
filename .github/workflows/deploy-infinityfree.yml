@@ -31,7 +31,21 @@ jobs:
       - name: Checkout KopiSkuy repository
         uses: actions/checkout@v4
 
-      - name: Generate Production config/secrets.php
+      - name: Check whether DB secrets are configured
+        id: secrets_check
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+        run: |
+          if [ -n "$DB_HOST" ] && [ -n "$DB_NAME" ] && [ -n "$DB_USER" ]; then
+            echo "has_db_secrets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_db_secrets=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate Production config/secrets.php (when DB secrets are set)
+        if: steps.secrets_check.outputs.has_db_secrets == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DB_HOST: ${{ secrets.DB_HOST }}
@@ -54,7 +68,8 @@ jobs:
           file_put_contents("config/secrets.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
           '
 
-      - name: Sync files to InfinityFree /htdocs/
+      - name: Sync files to InfinityFree /htdocs/ (with generated config/secrets.php)
+        if: steps.secrets_check.outputs.has_db_secrets == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -68,4 +83,22 @@ jobs:
             **/tests/**
             **/docs/**
             **/database/*.sqlite
+            **/README.md
+
+      - name: Sync files to InfinityFree /htdocs/ (preserve existing server config/secrets.php)
+        if: steps.secrets_check.outputs.has_db_secrets != 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /htdocs/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            **/tests/**
+            **/docs/**
+            **/database/*.sqlite
+            **/config/secrets.php
             **/README.md
