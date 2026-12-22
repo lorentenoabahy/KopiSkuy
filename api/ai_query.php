@@ -94,109 +94,133 @@ foreach ($availableRows as $row) {
 
 // 2. Panggil Google Gemini API jika API Key tersedia & mode tidak dipaksa lokal
 $aiMode = getenv('DJAMBU_AI_MODE') ?: 'auto';
-if ($aiMode !== 'local' && defined('GEMINI_API_KEY') && GEMINI_API_KEY !== '' && function_exists('curl_init')) {
-    $storeStatus = get_store_status();
-    $systemPrompt = "Kamu adalah Djambu AI, asisten resmi Kedai Kopi Djambu (Yogyakarta) berbahasa Indonesia yang ramah, ringkas, dan akurat.\n"
-        . "ATURAN WAJIB:\n"
-        . "1. Jawab HANYA berdasarkan data resmi kedai di bawah ini. Dilarang keras mengarang menu, harga, promo, atau fasilitas di luar data.\n"
-        . "2. Jika pertanyaan tidak berkaitan dengan Kedai Kopi Djambu (misal politik, coding, matematika, kripto, dll), set intent='out_of_domain' dan recommended_ids=[].\n"
-        . "3. Jika informasi tidak ada di basis pengetahuan kedai, set intent='unknown_fallback', akui tidak tahu dengan sopan, arahkan ke kasir/katalog, dan recommended_ids=[].\n"
-        . "4. Untuk rekomendasi menu, pilih maksimal 4 id dari daftar MENU_TERSEDIA di bawah yang paling relevan"
-        . ($maxPrice !== null ? " dengan price_rp <= {$maxPrice}" : "")
-        . ". Jangan menyebut menu yang tidak ada di MENU_TERSEDIA.\n\n"
-        . "INFO_KEDAI:\n"
-        . "- Alamat: " . CAFE_ADDRESS . "\n"
-        . "- Jam Buka: Setiap hari 10.00 - 02.00 WIB (Last Order 01.30 WIB). Status saat ini ({$storeStatus['current_time']} WIB): " . ($storeStatus['can_order'] ? 'BUKA menerima pesanan' : 'TUTUP / lewat last order') . ".\n"
-        . "- WiFi: SSID '" . CAFE_WIFI_SSID . "', Sandi '" . CAFE_WIFI_PASS . "'. Banyak colokan listrik di area Indoor AC dan Rooftop Outdoor.\n"
-        . "- Reservasi Rombongan: Minimal " . MIN_RESERVATION_PAX . " orang, bebas biaya sewa ruang (deposit Rp0), pilihan area Indoor AC / Rooftop Outdoor.\n"
-        . "- Pembayaran: QRIS dinamis di meja, biaya layanan Rp0 (harga nett).\n\n"
-        . "MENU_TERSEDIA (JSON):\n" . json_encode($catalogForPrompt, JSON_UNESCAPED_UNICODE);
+if ($aiMode !== 'local' && defined('GEMINI_API_KEY') && GEMINI_API_KEY !== '') {
+    try {
+        $storeStatus = get_store_status();
+        $systemPrompt = "Kamu adalah Djambu AI, asisten resmi Kedai Kopi Djambu (Yogyakarta) berbahasa Indonesia yang ramah, ringkas, dan akurat.\n"
+            . "ATURAN WAJIB:\n"
+            . "1. Jawab HANYA berdasarkan data resmi kedai di bawah ini. Dilarang keras mengarang menu, harga, promo, atau fasilitas di luar data.\n"
+            . "2. Jika pertanyaan tidak berkaitan dengan Kedai Kopi Djambu (misal politik, coding, matematika, kripto, dll), set intent='out_of_domain' dan recommended_ids=[].\n"
+            . "3. Jika informasi tidak ada di basis pengetahuan kedai, set intent='unknown_fallback', akui tidak tahu dengan sopan, arahkan ke kasir/katalog, dan recommended_ids=[].\n"
+            . "4. Untuk rekomendasi menu, pilih maksimal 4 id dari daftar MENU_TERSEDIA di bawah yang paling relevan"
+            . ($maxPrice !== null ? " dengan price_rp <= {$maxPrice}" : "")
+            . ". Jangan menyebut menu yang tidak ada di MENU_TERSEDIA.\n\n"
+            . "INFO_KEDAI:\n"
+            . "- Alamat: " . CAFE_ADDRESS . "\n"
+            . "- Jam Buka: Setiap hari 10.00 - 02.00 WIB (Last Order 01.30 WIB). Status saat ini ({$storeStatus['current_time']} WIB): " . ($storeStatus['can_order'] ? 'BUKA menerima pesanan' : 'TUTUP / lewat last order') . ".\n"
+            . "- WiFi: SSID '" . CAFE_WIFI_SSID . "', Sandi '" . CAFE_WIFI_PASS . "'. Banyak colokan listrik di area Indoor AC dan Rooftop Outdoor.\n"
+            . "- Reservasi Rombongan: Minimal " . MIN_RESERVATION_PAX . " orang, bebas biaya sewa ruang (deposit Rp0), pilihan area Indoor AC / Rooftop Outdoor.\n"
+            . "- Pembayaran: QRIS dinamis di meja, biaya layanan Rp0 (harga nett).\n\n"
+            . "MENU_TERSEDIA (JSON):\n" . json_encode($catalogForPrompt, JSON_UNESCAPED_UNICODE);
 
-    $payload = [
-        'systemInstruction' => [
-            'parts' => [['text' => $systemPrompt]],
-        ],
-        'contents' => [
-            ['role' => 'user', 'parts' => [['text' => $query]]],
-        ],
-        'generationConfig' => [
-            'temperature' => 0.2,
-            'maxOutputTokens' => 450,
-            'responseMimeType' => 'application/json',
-            'responseSchema' => [
-                'type' => 'OBJECT',
-                'properties' => [
-                    'intent' => [
-                        'type' => 'STRING',
-                        'enum' => ['menu_recommendation', 'facility_info', 'hours_info', 'reservation_info', 'out_of_domain', 'unknown_fallback'],
-                    ],
-                    'reply' => ['type' => 'STRING'],
-                    'recommended_ids' => [
-                        'type' => 'ARRAY',
-                        'items' => ['type' => 'INTEGER'],
-                    ],
-                ],
-                'required' => ['intent', 'reply', 'recommended_ids'],
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [['text' => $systemPrompt]],
             ],
-        ],
-    ];
+            'contents' => [
+                ['role' => 'user', 'parts' => [['text' => $query]]],
+            ],
+            'generationConfig' => [
+                'temperature' => 0.2,
+                'maxOutputTokens' => 450,
+                'responseMimeType' => 'application/json',
+                'responseSchema' => [
+                    'type' => 'OBJECT',
+                    'properties' => [
+                        'intent' => [
+                            'type' => 'STRING',
+                            'enum' => ['menu_recommendation', 'facility_info', 'hours_info', 'reservation_info', 'out_of_domain', 'unknown_fallback'],
+                        ],
+                        'reply' => ['type' => 'STRING'],
+                        'recommended_ids' => [
+                            'type' => 'ARRAY',
+                            'items' => ['type' => 'INTEGER'],
+                        ],
+                    ],
+                    'required' => ['intent', 'reply', 'recommended_ids'],
+                ],
+            ],
+        ];
 
-    $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode(GEMINI_MODEL) . ':generateContent?key=' . rawurlencode(GEMINI_API_KEY);
-    $ch = curl_init($endpoint);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT => GEMINI_TIMEOUT_SEC,
-        CURLOPT_CONNECTTIMEOUT => 5,
-    ]);
-    $rawResp = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+        $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode(GEMINI_MODEL) . ':generateContent?key=' . rawurlencode(GEMINI_API_KEY);
+        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $rawResp = false;
+        $httpCode = 0;
 
-    if ($rawResp !== false && $httpCode >= 200 && $httpCode < 300) {
-        $apiData = json_decode($rawResp, true);
-        $rawText = $apiData['candidates'][0]['content']['parts'][0]['text'] ?? '';
-        $parsed = json_decode((string)$rawText, true);
-
-        if (is_array($parsed) && !empty($parsed['reply'])) {
-            $intent = (string)($parsed['intent'] ?? 'menu_recommendation');
-            $recItems = [];
-            foreach ((array)($parsed['recommended_ids'] ?? []) as $rid) {
-                $ridInt = (int)$rid;
-                if (!isset($availableById[$ridInt])) {
-                    continue;
-                }
-                if ($maxPrice !== null && (float)$availableById[$ridInt]['base_price'] > $maxPrice) {
-                    continue;
-                }
-                $recItems[$ridInt] = format_ai_menu_item($availableById[$ridInt]);
-                if (count($recItems) >= 4) {
-                    break;
-                }
-            }
-
-            $links = [];
-            if ($intent === 'reservation_info') {
-                $links[] = ['label' => 'Buka Formulir Reservasi', 'url' => 'index.php?page=reservation'];
-            }
-            if ($intent === 'unknown_fallback') {
-                $waUrl = 'https://wa.me/' . CAFE_WHATSAPP . '?text=' . rawurlencode('Halo Kedai Kopi Djambu, saya mau tanya: ' . $query);
-                $links[] = ['label' => 'Hubungi Kasir (WhatsApp)', 'url' => $waUrl, 'external' => true];
-            }
-            $links[] = ['label' => 'Lihat Semua Menu', 'url' => 'index.php?page=menu'];
-
-            json_response([
-                'ok' => true,
-                'provider' => 'gemini',
-                'model' => GEMINI_MODEL,
-                'intent' => $intent,
-                'reply' => (string)$parsed['reply'],
-                'items' => array_values($recItems),
-                'fallback_links' => $links,
+        if (function_exists('curl_init') && $jsonPayload !== false) {
+            $ch = curl_init($endpoint);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => $jsonPayload,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_CONNECTTIMEOUT => 4,
             ]);
+            $rawResp = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        } elseif (ini_get('allow_url_fopen') && $jsonPayload !== false) {
+            $ctx = stream_context_create([
+                'http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\n",
+                    'content' => $jsonPayload,
+                    'timeout' => 8,
+                    'ignore_errors' => true,
+                ],
+            ]);
+            $rawResp = @file_get_contents($endpoint, false, $ctx);
+            if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $hm)) {
+                $httpCode = (int)$hm[1];
+            }
         }
+
+        if ($rawResp !== false && $httpCode >= 200 && $httpCode < 300) {
+            $apiData = json_decode((string)$rawResp, true);
+            $rawText = $apiData['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $parsed = json_decode((string)$rawText, true);
+
+            if (is_array($parsed) && !empty($parsed['reply'])) {
+                $intent = (string)($parsed['intent'] ?? 'menu_recommendation');
+                $recItems = [];
+                foreach ((array)($parsed['recommended_ids'] ?? []) as $rid) {
+                    $ridInt = (int)$rid;
+                    if (!isset($availableById[$ridInt])) {
+                        continue;
+                    }
+                    if ($maxPrice !== null && (float)$availableById[$ridInt]['base_price'] > $maxPrice) {
+                        continue;
+                    }
+                    $recItems[$ridInt] = format_ai_menu_item($availableById[$ridInt]);
+                    if (count($recItems) >= 4) {
+                        break;
+                    }
+                }
+
+                $links = [];
+                if ($intent === 'reservation_info') {
+                    $links[] = ['label' => 'Buka Formulir Reservasi', 'url' => 'index.php?page=reservation'];
+                }
+                if ($intent === 'unknown_fallback') {
+                    $waUrl = 'https://wa.me/' . CAFE_WHATSAPP . '?text=' . rawurlencode('Halo Kedai Kopi Djambu, saya mau tanya: ' . $query);
+                    $links[] = ['label' => 'Hubungi Kasir (WhatsApp)', 'url' => $waUrl, 'external' => true];
+                }
+                $links[] = ['label' => 'Lihat Semua Menu', 'url' => 'index.php?page=menu'];
+
+                json_response([
+                    'ok' => true,
+                    'provider' => 'gemini',
+                    'model' => GEMINI_MODEL,
+                    'intent' => $intent,
+                    'reply' => (string)$parsed['reply'],
+                    'items' => array_values($recItems),
+                    'fallback_links' => $links,
+                ]);
+            }
+        }
+    } catch (Throwable $e) {
+        // Lanjut ke Fallback Lokal Terkurasi di bawah jika koneksi Gemini gagal/dibatasi hosting
     }
 }
 

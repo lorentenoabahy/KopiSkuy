@@ -106,22 +106,28 @@
         appendUserBubble(trimmed);
         input.value = '';
 
+        var typingEl = document.createElement('div');
+        typingEl.className = 'flex items-start gap-2.5 max-w-[95%]';
+        typingEl.innerHTML =
+            '<div class="w-8 h-8 rounded-full bg-surface-subtle text-primary shrink-0 flex items-center justify-center mt-1 border border-border-subtle">' +
+            '<span class="material-symbols-outlined text-[17px]">smart_toy</span></div>' +
+            '<div class="bg-surface-card rounded-2xl rounded-tl-xs px-4 py-3 shadow-sm border border-border-subtle/80 text-xs text-text-muted italic">Djambu AI sedang mencari rekomendasi...</div>';
+        stream.appendChild(typingEl);
+        scrollToBottom();
+
         try {
-            var res = await fetch('api/ai_query.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': window.getCsrfToken()
-                },
-                body: JSON.stringify({ query: trimmed, csrf_token: window.getCsrfToken() })
-            });
-            var data = await res.json();
-            if (!res.ok || !data.ok) {
-                appendBotBubble({ reply: data.message || 'Maaf, asisten sedang sibuk. Silakan cek katalog menu langsung.' });
+            var data = await window.apiPost('api/ai_query.php', { query: trimmed });
+            if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+            if (!data || !data.ok) {
+                appendBotBubble({
+                    reply: (data && data.message) || 'Maaf, asisten sedang sibuk. Silakan cek katalog menu langsung.',
+                    fallback_links: [{ label: 'Buka Menu', url: 'index.php?page=menu' }]
+                });
                 return;
             }
             appendBotBubble(data);
         } catch (err) {
+            if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
             appendBotBubble({
                 reply: 'Maaf, koneksi ke Djambu AI terputus. Kamu tetap bisa memesan langsung dari katalog menu ya!',
                 fallback_links: [{ label: 'Buka Menu', url: 'index.php?page=menu' }]

@@ -16,6 +16,7 @@ $routes = [
     'order-status' => [__DIR__ . '/modules/customer/order_status.php', 'Live Tracker Pesanan - Kedai Kopi Djambu'],
     'assistant'    => [__DIR__ . '/modules/customer/assistant.php', 'Djambu AI Assistant - Kedai Kopi Djambu'],
     'reservation'  => [__DIR__ . '/modules/customer/reservation.php', 'Reservasi Rombongan - Kedai Kopi Djambu'],
+    'qr-meja'      => [__DIR__ . '/modules/customer/qr_tables.php', 'QR Pemesanan Meja - Kedai Kopi Djambu'],
     'prototype'    => [__DIR__ . '/modules/customer/prototype.php', 'Alur Prototipe Terpadu - Kedai Kopi Djambu'],
 ];
 

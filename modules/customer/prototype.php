@@ -17,9 +17,12 @@ $driver = Database::getActiveDriver();
                     Seluruh layar terhubung langsung ke backend PHP PDO (driver aktif: <strong class="text-text-main uppercase"><?= e($driver) ?></strong>).
                 </p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a href="index.php?page=home&table=07&sim_time=20:30" class="px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-xs">
                     Mulai Demo Jam Buka (20:30)
+                </a>
+                <a href="index.php?page=qr-meja" class="px-3.5 py-2 rounded-xl bg-text-main text-white text-xs font-bold shadow-xs">
+                    Lihat QR Meja (01–08)
                 </a>
                 <a href="index.php?page=home&table=99" class="px-3.5 py-2 rounded-xl bg-surface-subtle text-text-main border border-border-subtle text-xs font-bold">
                     Uji QR Meja Invalid

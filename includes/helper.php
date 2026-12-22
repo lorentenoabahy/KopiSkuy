@@ -6,11 +6,10 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/database.php';
 
 if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli') {
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $isDirectHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
-    if ($isHttps) {
+    if ($isDirectHttps) {
         ini_set('session.cookie_secure', '1');
     }
     ini_set('session.use_strict_mode', '1');
@@ -123,8 +122,22 @@ function get_store_status(?int $nowTs = null): array {
     ];
 }
 
-/** Validasi dan Resolve Meja dari Query/Session */
+/** Validasi dan Resolve Meja dari Query (?table= / ?qr=) atau Session */
 function resolve_current_table(PDO $pdo): ?array {
+    // 1. Dukungan parameter token QR unik (?qr=token_meja_07_djambu_garden)
+    if (isset($_GET['qr']) && trim((string)$_GET['qr']) !== '') {
+        $qrToken = trim((string)$_GET['qr']);
+        $stmtQr = $pdo->prepare('SELECT * FROM tables WHERE qr_token = :tok AND is_active = 1 LIMIT 1');
+        $stmtQr->execute([':tok' => $qrToken]);
+        $qrTable = $stmtQr->fetch();
+        if ($qrTable) {
+            $_SESSION['table_number'] = $qrTable['table_number'];
+            $_SESSION['table_id'] = (int)$qrTable['id'];
+            return $qrTable;
+        }
+        return null;
+    }
+
     $requested = $_GET['table'] ?? $_SESSION['table_number'] ?? '07';
     $requested = str_pad(preg_replace('/[^0-9A-Za-z]/', '', (string)$requested), 2, '0', STR_PAD_LEFT);
 

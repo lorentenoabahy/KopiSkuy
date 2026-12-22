@@ -158,53 +158,41 @@ $idempotencyKey = bin2hex(random_bytes(16));
     var idemKey = <?= json_encode($idempotencyKey) ?>;
 
     window.updateCartQty = async function (cartKey, delta) {
-        var res = await fetch('api/cart_action.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.getCsrfToken() },
-            body: JSON.stringify({ action: 'update_qty', cart_key: cartKey, delta: delta, csrf_token: window.getCsrfToken() })
-        });
-        var data = await res.json();
-        if (data.ok) window.location.reload();
-        else window.showToast(data.message || 'Gagal memperbarui keranjang', true);
+        var data = await window.apiPost('api/cart_action.php', { action: 'update_qty', cart_key: cartKey, delta: delta });
+        if (data && data.ok) window.location.reload();
+        else window.showToast((data && data.message) || 'Gagal memperbarui keranjang', true);
     };
 
     window.removeCartItem = async function (cartKey) {
-        var res = await fetch('api/cart_action.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.getCsrfToken() },
-            body: JSON.stringify({ action: 'remove', cart_key: cartKey, csrf_token: window.getCsrfToken() })
-        });
-        var data = await res.json();
-        if (data.ok) window.location.reload();
+        var data = await window.apiPost('api/cart_action.php', { action: 'remove', cart_key: cartKey });
+        if (data && data.ok) window.location.reload();
+        else window.showToast((data && data.message) || 'Gagal menghapus item', true);
     };
 
     var checkoutBtn = document.getElementById('checkoutBtn');
     if (checkoutBtn && !checkoutBtn.disabled) {
+        var defaultBtnHtml = checkoutBtn.innerHTML;
         checkoutBtn.addEventListener('click', async function () {
             checkoutBtn.disabled = true;
             checkoutBtn.textContent = 'Membuat Nota QRIS...';
             try {
-                var res = await fetch('api/cart_action.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.getCsrfToken() },
-                    body: JSON.stringify({
-                        action: 'checkout',
-                        idempotency_key: idemKey,
-                        customer_name: (document.getElementById('customerName') || {}).value || '',
-                        customer_notes: (document.getElementById('kitchenNote') || {}).value || '',
-                        csrf_token: window.getCsrfToken()
-                    })
+                var data = await window.apiPost('api/cart_action.php', {
+                    action: 'checkout',
+                    idempotency_key: idemKey,
+                    customer_name: (document.getElementById('customerName') || {}).value || '',
+                    customer_notes: (document.getElementById('kitchenNote') || {}).value || ''
                 });
-                var data = await res.json();
-                if (!res.ok || !data.ok) {
-                    window.showToast(data.message || 'Checkout gagal', true);
+                if (!data || !data.ok) {
+                    window.showToast((data && data.message) || 'Checkout gagal', true);
                     checkoutBtn.disabled = false;
+                    checkoutBtn.innerHTML = defaultBtnHtml;
                     return;
                 }
                 window.location.href = data.redirect;
             } catch (err) {
                 window.showToast('Terjadi kesalahan jaringan.', true);
                 checkoutBtn.disabled = false;
+                checkoutBtn.innerHTML = defaultBtnHtml;
             }
         });
     }

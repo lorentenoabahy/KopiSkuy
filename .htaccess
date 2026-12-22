@@ -5,11 +5,13 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Paksa HTTPS hanya pada domain produksi kedaikopidjambu.free.je
+    # Catatan: Jangan lakukan 301 redirect HTTP->HTTPS pada request POST (api/*.php)
+    # agar payload POST tidak berubah menjadi GET (405 Method Not Allowed) di reverse proxy InfinityFree.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
     RewriteCond %{HTTP_HOST} ^(www\.)?kedaikopidjambu\.free\.je$ [NC]
     RewriteCond %{HTTPS} !=on
-    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    RewriteCond %{HTTP:X-Forwarded-Proto} ^http$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=302]
 
     # Blokir akses web langsung ke direktori internal & sensitif
     RewriteRule ^(config|database|includes|tests|docs|\.git|\.github)(/|$) - [F,L,NC]

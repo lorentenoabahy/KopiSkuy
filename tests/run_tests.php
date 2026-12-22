@@ -439,6 +439,23 @@ try {
         'Health endpoint metadata or DB status mismatch'
     );
     record_result('TC-12-HEALTH-INF', 'Diagnostik api/health.php, Domain InfinityFree & Integrasi GitHub', true, "domain={$jHealth['production_domain']}");
+
+    // TC-13: QR token resolver (?qr=...), QR Meja page, QRIS SVG box, and form-urlencoded POST (InfinityFree compatibility)
+    $rQrValid = cgi_req('/index.php?page=home&qr=token_meja_05_djambu_rooftop', $cookieCust);
+    assert_true($rQrValid['status'] === 200 && str_contains($rQrValid['body'], 'Meja 05'), 'Valid ?qr= token did not resolve Meja 05');
+
+    $rQrBad = cgi_req('/index.php?page=home&qr=invalid_qr_xyz', $cookieCust);
+    assert_true($rQrBad['status'] === 200 && str_contains($rQrBad['body'], 'tidak dikenali'), 'Invalid ?qr= token did not show fallback warning');
+
+    $rQrPage = cgi_req('/index.php?page=qr-meja', $cookieCust);
+    assert_true($rQrPage['status'] === 200 && str_contains($rQrPage['body'], 'token_meja_07_djambu_garden') && str_contains($rQrPage['body'], 'qrcode.min.js'), 'QR Meja page failed');
+
+    $rAiForm = cgi_req('/api/ai_query.php', $cookieCust, 'POST', ['query' => 'Ada WiFi?', 'csrf_token' => $custCsrf], false);
+    $jAiForm = json_decode($rAiForm['body'], true);
+    assert_true($rAiForm['status'] === 200 && ($jAiForm['ok'] ?? false) && ($jAiForm['intent'] ?? '') === 'facility_info', 'Form-urlencoded AI POST failed');
+
+    assert_true(str_contains($rPayPage['body'], 'qrisQrBox') && str_contains($rPayPage['body'], 'qrcode.min.js'), 'Dynamic QRIS SVG container missing');
+    record_result('TC-13-QR-FORM', 'Resolver Token QR Meja (?qr=), Halaman QR Meja, QRIS Dinamis & Form POST', true);
 } catch (Throwable $e) {
     record_result('TC-E2E-ERR', 'Pengujian Alur Prototipe HTTP E2E', false, $e->getMessage());
 } finally {

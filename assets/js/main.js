@@ -6,6 +6,42 @@
         return document.body.getAttribute('data-csrf') || '';
     };
 
+    /**
+     * Unified POST helper compatible with InfinityFree reverse proxy & ModSecurity:
+     * sends same-origin cookies and standard application/x-www-form-urlencoded body.
+     */
+    window.apiPost = async function (url, payload) {
+        var params = new URLSearchParams();
+        var bodyObj = Object.assign({ csrf_token: window.getCsrfToken() }, payload || {});
+        Object.keys(bodyObj).forEach(function (k) {
+            if (bodyObj[k] !== null && bodyObj[k] !== undefined) {
+                params.append(k, String(bodyObj[k]));
+            }
+        });
+
+        var res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'Accept': 'application/json'
+            },
+            body: params.toString()
+        });
+
+        var rawText = await res.text();
+        var data = null;
+        try {
+            data = JSON.parse(rawText);
+        } catch (parseErr) {
+            var errMsg = res.status === 403
+                ? 'Sesi keamanan kedaluwarsa. Muat ulang halaman.'
+                : ('Server mengembalikan respons non-JSON (HTTP ' + res.status + ').');
+            return { ok: false, status: res.status, message: errMsg, raw: rawText };
+        }
+        return Object.assign({ status: res.status }, data);
+    };
+
     window.showToast = function (message, isError) {
         var toast = document.getElementById('djambuToast');
         var text = document.getElementById('djambuToastText');
@@ -43,17 +79,9 @@
 
     window.addToCartRequest = async function (payload) {
         try {
-            var res = await fetch('api/cart_action.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': window.getCsrfToken()
-                },
-                body: JSON.stringify(Object.assign({ action: 'add', csrf_token: window.getCsrfToken() }, payload))
-            });
-            var data = await res.json();
-            if (!res.ok || !data.ok) {
-                window.showToast(data.message || 'Gagal menambahkan item', true);
+            var data = await window.apiPost('api/cart_action.php', Object.assign({ action: 'add' }, payload));
+            if (!data || !data.ok) {
+                window.showToast((data && data.message) || 'Gagal menambahkan item', true);
                 return null;
             }
             window.updateCartBadge(data.cart_count || 0);
@@ -79,18 +107,10 @@
     window.selectTableNumber = async function (tableNum) {
         var msg = document.getElementById('tableModalMsg');
         try {
-            var res = await fetch('api/table_action.php', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': window.getCsrfToken()
-                },
-                body: JSON.stringify({ table_number: tableNum, csrf_token: window.getCsrfToken() })
-            });
-            var data = await res.json();
-            if (!res.ok || !data.ok) {
+            var data = await window.apiPost('api/table_action.php', { table_number: tableNum });
+            if (!data || !data.ok) {
                 if (msg) {
-                    msg.textContent = data.message || 'Nomor meja tidak valid';
+                    msg.textContent = (data && data.message) || 'Nomor meja tidak valid';
                     msg.className = 'text-xs mt-2 text-status-error font-medium';
                     msg.classList.remove('hidden');
                 }

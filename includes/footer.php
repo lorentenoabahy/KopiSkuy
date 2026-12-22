@@ -29,6 +29,10 @@ declare(strict_types=1);
             <button type="submit" class="px-4 h-10 rounded-xl bg-primary text-white text-xs font-bold hover:bg-brand-primary-hover">Simpan</button>
         </form>
         <p id="tableModalMsg" class="text-xs mt-2 hidden"></p>
+        <div class="mt-3 pt-3 border-t border-border-subtle flex items-center justify-between text-xs">
+            <span class="text-text-muted">Ingin scan/cetak stiker QR meja?</span>
+            <a href="index.php?page=qr-meja" class="font-bold text-primary hover:underline">Buka QR Meja →</a>
+        </div>
     </div>
 </div>
 
