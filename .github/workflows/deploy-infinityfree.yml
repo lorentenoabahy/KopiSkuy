@@ -68,41 +68,27 @@ jobs:
           file_put_contents("config/secrets.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
           '
 
-      - name: Sync files to InfinityFree /htdocs/ (with generated config/secrets.php)
-        if: steps.secrets_check.outputs.has_db_secrets == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /htdocs/
-          security: loose
-          timeout: 120000
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/tests/**
-            **/docs/**
-            **/database/*.sqlite
-            **/README.md
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
 
-      - name: Sync files to InfinityFree /htdocs/ (preserve existing server config/secrets.php)
-        if: steps.secrets_check.outputs.has_db_secrets != 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /htdocs/
-          security: loose
-          timeout: 120000
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/tests/**
-            **/docs/**
-            **/database/*.sqlite
-            **/config/secrets.php
-            **/README.md
+      - name: Sync files to InfinityFree /htdocs/ via lftp (single connection + auto-retry)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          HAS_DB_SECRETS: ${{ steps.secrets_check.outputs.has_db_secrets }}
+        run: |
+          EXCLUDE_SECRETS=""
+          if [ "$HAS_DB_SECRETS" != "true" ]; then
+            EXCLUDE_SECRETS="--exclude ^config/secrets\.php$"
+          fi
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" <<EOF
+          set ftp:ssl-allow true
+          set ssl:verify-certificate false
+          set ftp:passive-mode true
+          set net:timeout 30
+          set net:max-retries 5
+          set net:reconnect-interval-base 5
+          mirror --reverse --parallel=1 --verbose --exclude-glob .git* --exclude-glob .github/** --exclude-glob tests/** --exclude-glob docs/** --exclude-glob database/*.sqlite --exclude ^README\.md$ $EXCLUDE_SECRETS . /htdocs/
+          bye
+          EOF
