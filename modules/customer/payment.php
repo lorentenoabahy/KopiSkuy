@@ -31,6 +31,7 @@ if ($order['payment_status'] === 'paid') {
 }
 
 $remainingSec = max(0, strtotime($order['expires_at']) - time());
+$isExpired = ($remainingSec <= 0 || $order['payment_status'] === 'expired' || $order['order_status'] === 'cancelled');
 $qrisPayload = (string)($order['qris_payload'] ?: ('QRIS-DJAMBU-' . $order['order_code'] . '-' . (int)$order['total_amount']));
 ?>
 <div class="max-w-md mx-auto flex flex-col gap-4">
@@ -79,10 +80,10 @@ $qrisPayload = (string)($order['qris_payload'] ?: ('QRIS-DJAMBU-' . $order['orde
         </p>
 
         <!-- Tombol Simulasi Pelunasan (OQ-4: Mode Uji Coba / Demo) -->
-        <button type="button" id="simulatePaidBtn"
-            class="mt-4 w-full h-12 rounded-xl bg-status-success hover:opacity-95 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-98 transition-transform">
-            <span class="material-symbols-outlined text-[20px]">verified</span>
-            Bayar Sekarang (Simulasi QRIS Lunas)
+        <button type="button" id="simulatePaidBtn" <?= $isExpired ? 'disabled' : '' ?>
+            class="mt-4 w-full h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-transform <?= $isExpired ? 'bg-surface-container-high text-text-muted cursor-not-allowed' : 'bg-status-success hover:opacity-95 text-white shadow-md active:scale-98' ?>">
+            <span class="material-symbols-outlined text-[20px]"><?= $isExpired ? 'timer_off' : 'verified' ?></span>
+            <?= $isExpired ? 'QRIS Kedaluwarsa' : 'Bayar Sekarang (Simulasi QRIS Lunas)' ?>
         </button>
 
         <a href="index.php?page=order-status&code=<?= urlencode($order['order_code']) ?>" class="mt-2.5 text-xs font-semibold text-primary hover:underline">

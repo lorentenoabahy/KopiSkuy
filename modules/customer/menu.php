@@ -205,6 +205,12 @@ foreach ($itemsRaw as $it) {
         return 'Rp' + Number(n).toLocaleString('id-ID');
     }
 
+    function escHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function (m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+    }
+
     function applyFilters() {
         var q = (searchInput.value || '').trim().toLowerCase();
         var maxB = Number(slider.value);
@@ -269,28 +275,13 @@ foreach ($itemsRaw as $it) {
                 }
                 var label = document.createElement('label');
                 label.className = 'flex items-center justify-between p-3 rounded-xl border border-border-subtle bg-surface-container-low cursor-pointer hover:border-primary';
-
-                var leftWrap = document.createElement('div');
-                leftWrap.className = 'flex items-center gap-2.5';
-                var radio = document.createElement('input');
-                radio.type = 'radio';
-                radio.name = 'vdVariant';
-                radio.value = String(v.id);
-                radio.checked = (idx === 0);
-                radio.className = 'accent-primary w-4 h-4';
-                var nameSpan = document.createElement('span');
-                nameSpan.className = 'text-sm font-medium text-text-main';
-                nameSpan.textContent = v.variant_name;
-                leftWrap.appendChild(radio);
-                leftWrap.appendChild(nameSpan);
-
-                var priceSpan = document.createElement('span');
-                priceSpan.className = 'text-xs font-bold text-primary';
-                priceSpan.textContent = Number(v.additional_price) > 0 ? '+' + formatRp(v.additional_price) : 'Gratis';
-
-                label.appendChild(leftWrap);
-                label.appendChild(priceSpan);
-                radio.addEventListener('change', function () {
+                label.innerHTML =
+                    '<div class="flex items-center gap-2.5">' +
+                    '<input type="radio" name="vdVariant" value="' + Number(v.id) + '" ' + (idx === 0 ? 'checked' : '') + ' class="accent-primary w-4 h-4">' +
+                    '<span class="text-sm font-medium text-text-main">' + escHtml(v.variant_name) + '</span>' +
+                    '</div>' +
+                    '<span class="text-xs font-bold text-primary">' + (Number(v.additional_price) > 0 ? '+' + formatRp(v.additional_price) : 'Gratis') + '</span>';
+                label.querySelector('input').addEventListener('change', function () {
                     selectedVariantId = v.id;
                     selectedAddPrice = Number(v.additional_price);
                     updateVdButton();

@@ -1,4 +1,4 @@
-﻿9-- ==============================================================================
+-- ==============================================================================
 -- KEDAI KOPI DJAMBU AI E-SERVICE
 -- database/schema.sql - Skema Relasional DDL Lengkap (MySQL / MariaDB XAMPP)
 -- ==============================================================================
@@ -131,6 +131,7 @@ CREATE TABLE `reservations` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 -- ==============================================================================
 -- KEDAI KOPI DJAMBU AI E-SERVICE
 -- database/seed.sql - Data Sampel Realistis & Akun Demo Role (MySQL / MariaDB)
@@ -233,4 +234,3 @@ INSERT INTO `payments` (`id`, `order_id`, `payment_method`, `qris_payload`, `amo
 INSERT INTO `reservations` (`id`, `booking_code`, `pic_name`, `whatsapp_number`, `reservation_date`, `reservation_time`, `party_size`, `room_type`, `special_request`, `status`) VALUES
 (1, 'RSV-DJ01', 'Bima Komunitas Film', '081234567890', DATE_ADD(CURDATE(), INTERVAL 2 DAY), '19:00:00', 12, 'rooftop_outdoor', 'Butuh colokan proyektor dan area meja panjang', 'confirmed'),
 (2, 'RSV-DJ02', 'Dian Nugas Rombongan', '089876543210', DATE_ADD(CURDATE(), INTERVAL 1 DAY), '15:30:00', 6, 'indoor_ac', 'Dekat stop kontak WiFi kuat', 'pending');
-

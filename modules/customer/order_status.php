@@ -93,7 +93,18 @@ if (!$order): ?>
     <section class="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-sm relative overflow-hidden">
         <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-text-muted">Estimasi Waktu Siap</span>
-            <span id="liveStatusLabel" class="text-xs font-bold text-primary"><?= e($order['order_status']) ?></span>
+            <?php
+            $initialStatusLabel = match ($order['order_status']) {
+                'pending_payment' => 'Menunggu Pembayaran QRIS',
+                'received'        => 'Pesanan Diterima Dapur',
+                'processing'      => 'Sedang Diracik Barista',
+                'ready'           => 'Siap Diantar ke Meja',
+                'completed'       => 'Pesanan Selesai',
+                'cancelled'       => 'Pesanan Dibatalkan',
+                default           => $order['order_status'],
+            };
+            ?>
+            <span id="liveStatusLabel" class="text-xs font-bold text-primary"><?= e($initialStatusLabel) ?></span>
         </div>
         <div class="flex items-baseline gap-2 my-1">
             <span id="liveEstimatedMinutes" class="text-3xl font-extrabold text-primary">~ <?= (int)$order['estimated_minutes'] ?> Menit</span>
