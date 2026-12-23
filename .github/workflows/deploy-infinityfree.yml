@@ -101,4 +101,6 @@ jobs:
             **/docs/**
             **/database/*.sqlite
             **/config/secrets.php
-            **/README.md
+            **/README.md 
+            **/.htaccess
+            **/.override
